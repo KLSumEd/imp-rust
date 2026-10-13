@@ -1,76 +1,44 @@
-use std::env::Args;
-use std::error::Error;
-
-#[allow(dead_code)]
+#[allow(unused)]
 mod config {
-    use super::Args;
-    use std::path::{Path, PathBuf};
+    // TODO:
+    //     1. Parse args
+    //     2. Validate Values
+    //     3. Save to Struct
 
-    enum FlagType {
-        Flagged(&'static str, char),
-        LongFlagged(&'static str),
-        Nil,
+    // IMP will compile a project from a dir
+    // dir must have a specific structure
+    // structure is specified in the first line of each file
+    // there must be some root
+    // ** SEE: /home/klsumed/Documents/obsidian/Obsidian Vault/Other/Projects
+    //          /Immortal Editor/example-code/ **
+
+    use std::env::{self, Args};
+    use std::error::Error;
+    use std::fmt::{self, Display, Formatter};
+
+    #[derive(Debug)]
+    pub enum ConfigError {
+        CommandNotFound,
+        CommandNotRecognised,
     }
 
-    struct ConfigField<T> {
-        value: T,
-        optional: bool,
-        flag: FlagType,
-    }
-
-    impl<T> ConfigField<T> {
-        pub fn is_optional(&self) -> &bool {
-            &self.optional
-        }
-
-        pub fn get_flags(&self) -> (Option<&str>, Option<char>) {
-            match self.flag {
-                FlagType::Flagged(long_flag, short_flag) => {
-                    (Some(long_flag), Some(short_flag))
-                }
-                FlagType::LongFlagged(long_flag) => (Some(long_flag), None),
-                FlagType::Nil => (None, None),
-            }
-        }
-
-        pub fn get_value(&self) -> &T {
-            &self.value
+    impl Display for ConfigError {
+        fn fmt(&self, f: &mut Formatter<'_>) -> fmt::Result {
+            write!(f, "")
         }
     }
 
-    pub struct Config {
-        filepath: ConfigField<PathBuf>,
-    }
+    impl Error for ConfigError {}
 
-    impl Config {
-        pub fn new(mut args: Args) -> Config {
-            // skip first arg — binary executable path
-            args.next()
-                .expect("found no initial argument! what happened?!");
-
-            let filepath_str: String =
-                args.next().expect("imp binary found no args");
-            let filepath: ConfigField<PathBuf> = ConfigField {
-                value: PathBuf::from(filepath_str),
-                optional: false,
-                flag: FlagType::Nil,
-            };
-
-            Config { filepath }
-        }
-
-        pub fn get_filepath(&self) -> &Path {
-            Path::new(&self.filepath.value)
-        }
+    pub fn parse_args() -> Result<(), ConfigError> {
+        let mut args: Args = env::args();
+        let command: String = args.next().expect("no command given");
+        Ok(())
     }
 }
 
-use config::Config;
+use config::ConfigError;
 
-pub fn run(args: Args) -> Result<(), Box<dyn Error>> {
-    let config: Config = Config::new(args);
-    if let Some(fp) = config.get_filepath().to_str() {
-        println!("{fp}");
-    }
-    Ok(())
+pub fn run() -> Result<(), ConfigError> {
+    config::parse_args()
 }
