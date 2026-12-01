@@ -1,3 +1,5 @@
-fn main() {
-    imp::run().unwrap();
+use imp::config::Result;
+
+fn main() -> Result<()> {
+    imp::run()
 }
