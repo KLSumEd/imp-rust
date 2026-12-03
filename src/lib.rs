@@ -43,50 +43,74 @@ pub mod config {
     }
 
     #[allow(unused)]
-    struct Arg {
-        literal: String,
+    struct Arg<'a> {
+        literal: &'a str,
         kind: ArgKind,
     }
 
-    struct ArgIter {
-        _args: Args,
-        _index: isize,
+    impl<'a> Arg<'a> {
+        const fn new(literal: &'a str, kind: ArgKind) -> Arg<'a> {
+            Arg { literal, kind }
+        }
     }
 
-    impl ArgIter {
-        fn new(args: Args) -> Self {
+    struct ArgIter<'a> {
+        _args: &'a mut Args,
+        _index: isize,
+        _command_pattern: Option<Iter<'a, ArgKind>>,
+    }
+
+    impl<'a> ArgIter<'a> {
+        const fn new(args: &'a mut Args) -> Self {
             Self {
                 _args: args,
                 _index: -1,
+                _command_pattern: None,
             }
         }
 
-        #[inline]
-        fn check_command(s: String) -> bool {
-            match s.as_str() {
-                "build" | "test" | "run" => true,
-                _ => false,
-            }
+        fn _first(&mut self, s: &str) -> Result<Arg<'a>> {
+            let cmd: &Command = COMMANDS.match_command(s)?;
+            self._command_pattern = Some(cmd.get_pattern_iter());
+            let arg: Arg = cmd.to_arg();
+
+            Ok(arg)
         }
     }
 
-    impl Iterator for ArgIter {
-        type Item = Arg;
+    impl<'a> Iterator for ArgIter<'a> {
+        type Item = Result<Arg<'a>>;
 
-        #[allow(unused)]
-        fn next(&mut self) -> Option<Arg> {
+        fn next(&mut self) -> Option<Result<Arg<'a>>> {
             self._index += 1;
 
             let Some(arg) = self._args.next() else {
                 return None;
             };
-
-            match self._index {
-                1 => todo!(),
-                _ => todo!(),
+            if self._index == 1 {
+                Some(self._first(&arg))
+            } else {
+                todo!()
             }
+        }
+    }
 
-            todo!()
+    struct Command<'a> {
+        literal: &'a str,
+        pattern: &'a [ArgKind],
+    }
+
+    impl<'a> Command<'a> {
+        fn get_pattern_iter(&self) -> Iter<'a, ArgKind> {
+            self.pattern.into_iter()
+        }
+
+        const fn new(literal: &'a str, pattern: &'a [ArgKind]) -> Self {
+            Self { literal, pattern }
+        }
+
+        const fn to_arg(&self) -> Arg<'a> {
+            Arg::new(self.literal, ArgKind::Command)
         }
     }
 
@@ -99,7 +123,6 @@ pub mod config {
         _cmds: [Command<'a>; N],
     }
 
-    #[allow(unused)]
     impl<'a, const N: usize> CommandCollection<'a, N> {
         const fn match_command(&self, s: &str) -> Result<&Command<'a>> {
             use ConfigError::CommandNotRecognised;
@@ -123,25 +146,9 @@ pub mod config {
         }
     }
 
-    #[allow(unused)]
-    struct Command<'a> {
-        literal: &'a str,
-        pattern: &'a [ArgKind],
-    }
-
-    #[allow(unused)]
-    impl<'a> Command<'a> {
-        fn get_pattern_iter(&self) -> Iter<'a, ArgKind> {
-            self.pattern.into_iter()
-        }
-
-        const fn new(literal: &'a str, pattern: &'a [ArgKind]) -> Self {
-            Self { literal, pattern }
-        }
-    }
-
-    pub fn parse_args() -> Result<()> {
-        let mut args: ArgIter = ArgIter::new(env::args());
+    pub fn parse_args<'a>() -> Result<()> {
+        let mut env_args: Args = env::args();
+        let mut args: ArgIter = ArgIter::new(&mut env_args);
         args.next();
 
         Ok(())
